@@ -19,7 +19,7 @@ OpenStreetMap is added or joined.
 
 ## Updates
 
-A [daily job](.github/workflows/update.yml) checks Overture's catalogue at 21:00 UTC. When Overture publishes
+A [daily job](.github/workflows/update.yml) checks Overture's catalogue at 22:00 UTC. When Overture publishes
 a new release, including a patch, the job cuts every state again with
 [tools/update.ps1](tools/update.ps1) and checks the result:
 
