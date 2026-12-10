@@ -1,0 +1,50 @@
+This repository holds files cut from the Overture Maps Foundation places theme
+(https://overturemaps.org). They contain records from several sources, each under its own
+licence, named in every record's `sources` field:
+
+- Meta, Microsoft, PinMeTo, Krick, RenderSEO, DAC, BrightQuery, Birdeye, Uberall,
+  OpenTravel Alliance: CDLA Permissive 2.0 (LICENSE-CDLA-Permissive-2.0.txt)
+- Foursquare: Apache 2.0 (LICENSE-Apache-2.0.txt); its notice follows below
+- AllThePlaces: CC0 1.0 (LICENSE-CC0-1.0.txt)
+
+Changes made here: only US food and drink places are kept, places marked closed are left out,
+only some columns are kept (ID, name, position, address, confidence, sources), and the data is
+converted from GeoParquet to SQLite files, one per state. No other data is added or joined.
+
+The data is provided as is, without warranty of any kind.
+
+----------------------------------------------------------------------------------------------
+Foursquare OS Places Notice (from https://opensource.foursquare.com/places-notice-txt/)
+----------------------------------------------------------------------------------------------
+
+© 2026 Foursquare Labs, Inc. All rights reserved.
+
+The Foursquare OS Places dataset (the "Data") is licensed under the Apache License, Version 2.0
+(the "License"). You may not use, modify, or distribute the Data except in compliance with the
+License.
+
+As set forth more fully in the License, if you use, modify, or distribute the Data, you must:
+– provide recipients with a copy of the License.
+– if applicable, include prominent notices to the extent you've changed the Data.
+– preserve attribution to Foursquare, including preserving the full content of this NOTICE.txt
+  file.
+
+To ensure appropriate attribution to Foursquare, we recommend the following:
+– if using/distributing the Data in flat file form as-is or after making changes/modifications:
+  include this NOTICE.txt file, which may be modified to include an additional notice of your
+  changes/modifications, if any.
+– if using/distributing the Data in API form as-is or after making changes/modifications:
+  include a copy of the content from this NOTICE.txt file prominently in your developer
+  documentation for such API, which may be modified to include an additional notice of your
+  changes/modifications, if any.
+
+You may obtain a copy of the License at: http://www.apache.org/licenses/LICENSE-2.0. Unless
+required by applicable law or agreed to in writing, the Data distributed under the License is
+distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+implied.
+
+See the License for the specific language governing permissions and limitations under the
+License.
+
+Foursquare data was transformed to the Overture schema by the Overture Maps Foundation
+(changed: 2026-03-18), and further changed here as described above.
