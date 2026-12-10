@@ -16,6 +16,118 @@
                                    41.804,
                                    -114.556
                                ]
+                   },
+                   {
+                       "state":  "CO",
+                       "file":  "CO.sqlite.gz",
+                       "places":  29906,
+                       "size":  2381194,
+                       "unpacked":  5361664,
+                       "sha256":  "509bbf5db29ee7256568df779421b1e812bbadb22501f13ab18643a719f74a9d",
+                       "box":  [
+                                   37.02,
+                                   -108.949,
+                                   40.86,
+                                   -102.07
+                               ]
+                   },
+                   {
+                       "state":  "HI",
+                       "file":  "HI.sqlite.gz",
+                       "places":  9456,
+                       "size":  740063,
+                       "unpacked":  1687552,
+                       "sha256":  "f96e0d79501125adbd2de5548d2c025696ecabc9ac79ed69d4e99d9eec99da34",
+                       "box":  [
+                                   19.01,
+                                   -159.725,
+                                   22.274,
+                                   -154.858
+                               ]
+                   },
+                   {
+                       "state":  "IL",
+                       "file":  "IL.sqlite.gz",
+                       "places":  61914,
+                       "size":  4912897,
+                       "unpacked":  11042816,
+                       "sha256":  "707eda2fe02c3d82fcc2768956aec5818f7343ff71b5a6e7e901a04d9fc32569",
+                       "box":  [
+                                   37.096,
+                                   -91.464,
+                                   42.545,
+                                   -87.476
+                               ]
+                   },
+                   {
+                       "state":  "MA",
+                       "file":  "MA.sqlite.gz",
+                       "places":  32265,
+                       "size":  2537828,
+                       "unpacked":  5677056,
+                       "sha256":  "b0868ec0e56e478b903e8c4d6bb3893a16c8b6af8b55c4db50d860e51a72c74c",
+                       "box":  [
+                                   41.21,
+                                   -73.965,
+                                   42.914,
+                                   -69.906
+                               ]
+                   },
+                   {
+                       "state":  "NV",
+                       "file":  "NV.sqlite.gz",
+                       "places":  17394,
+                       "size":  1356391,
+                       "unpacked":  3158016,
+                       "sha256":  "555f58398dc4fb0c2a806becc62d763fcbfa473fc7b10c9b736b1f07068c4487",
+                       "box":  [
+                                   34.966,
+                                   -120.05,
+                                   42.008,
+                                   -113.994
+                               ]
+                   },
+                   {
+                       "state":  "NY",
+                       "file":  "NY.sqlite.gz",
+                       "places":  110155,
+                       "size":  8684265,
+                       "unpacked":  19529728,
+                       "sha256":  "d5bb05eb18acb16eee5041f0042cb765730fe1d481a8acf88877800fc379cc78",
+                       "box":  [
+                                   40.461,
+                                   -79.759,
+                                   45.027,
+                                   -71.892
+                               ]
+                   },
+                   {
+                       "state":  "PA",
+                       "file":  "PA.sqlite.gz",
+                       "places":  58798,
+                       "size":  4759712,
+                       "unpacked":  10563584,
+                       "sha256":  "e5a1bd22551bb3427cb6ae4c3f8aec45fef1b9454b3528111c47d05de67c7e82",
+                       "box":  [
+                                   39.675,
+                                   -80.559,
+                                   42.265,
+                                   -74.68
+                               ]
+                   },
+                   {
+                       "state":  "TX",
+                       "file":  "TX.sqlite.gz",
+                       "places":  153412,
+                       "size":  12411435,
+                       "unpacked":  27398144,
+                       "sha256":  "57b1e76ad59a8f8296adc29d532c206f2530d195d52442d9c0f39c0ef9a3e98f",
+                       "box":  [
+                                   25.85,
+                                   -106.65,
+                                   36.442,
+                                   -93.698
+                               ]
                    }
                ]
 }
