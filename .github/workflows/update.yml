@@ -5,7 +5,9 @@ name: Update from Overture
 
 on:
   schedule:
-    - cron: '37 9 * * *' # 09:37 UTC daily
+    # 21:00 UTC (1 pm Pacific): Overture's files usually land late morning Pacific on release day.
+    # The app checks the manifest daily from 22:00 UTC, after this has had time to publish.
+    - cron: '0 21 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
