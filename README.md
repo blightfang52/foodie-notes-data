@@ -33,6 +33,10 @@ a new release, including a patch, the job cuts every state again with
 If every check passes, it publishes the files as a new release, then updates `manifest.json`. If a
 check fails, it publishes nothing and the last release stays live.
 
+After a change to what the files hold, the job can be run by hand with "recut": it cuts the same
+Overture release again and publishes it as `<release>-r2` (then `-r3`…), so the app downloads it
+again. `manifest.json`'s `release` is that name; `overture` is the Overture release it's from.
+
 To cut by hand, use [tools/cut-states.ps1](tools/cut-states.ps1). It needs the DuckDB CLI and
 sqlite3.
 

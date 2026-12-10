@@ -22,7 +22,10 @@ param(
     # A published manifest.json to add to: its other states are kept (same release only), so cutting a
     # few more states doesn't drop the ones already published.
     [string] $MergeWith = '',
-    [string] $Sqlite = ''
+    [string] $Sqlite = '',
+    # The name the files are published under, in their meta table and the manifest's "release": the
+    # Overture release, or one cut again ("2026-11-18.0-r2") so the app downloads it again.
+    [string] $Name = ''
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Sqlite) {
@@ -38,7 +41,8 @@ if (-not $Release) {
     $Release = $catalog.latest
     if (-not $Release) { throw 'No "latest" release in the Overture catalogue; pass -Release' }
 }
-Write-Host "Overture release $Release"
+if (-not $Name) { $Name = $Release }
+Write-Host "Overture release $Release$(if ($Name -ne $Release) { ", published as $Name" })"
 
 # 1. Every US food place into one Parquet file (about 2 minutes; reused if already cut).
 $us = Join-Path $Out "us_food_$Release.parquet"
@@ -63,7 +67,7 @@ CREATE TABLE s.places AS
   SELECT id, name, lat, lng, address, locality, region, postcode, confidence, sources, category
   FROM read_parquet('$usPath') WHERE region = '$st' ORDER BY round(lat, 2), round(lng, 2);
 CREATE TABLE s.meta AS SELECT * FROM (VALUES
-  ('format', '2'), ('release', '$Release'), ('state', '$st'),
+  ('format', '2'), ('release', '$Name'), ('overture', '$Release'), ('state', '$st'),
   ('credit', 'Overture Maps Foundation and its sources; see NOTICE.txt')) t(key, value);
 "@ | & $DuckDb -no-agent
     if ($LASTEXITCODE -ne 0) { throw "duckdb failed for $st ($LASTEXITCODE)" }
@@ -89,10 +93,11 @@ CREATE TABLE s.meta AS SELECT * FROM (VALUES
 }
 
 # 3. The manifest the app reads (published in the data repo; files attached to the release).
-$manifest = [ordered]@{ format = 1; release = $Release }
+# "release" is what the app compares (a new one is downloaded); "overture" is the Overture release it's from.
+$manifest = [ordered]@{ format = 1; release = $Name; overture = $Release }
 if ($MergeWith) {
     $old = Get-Content $MergeWith -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($old.release -ne $Release) { throw "$MergeWith is for release $($old.release), not $Release" }
+    if ($old.release -ne $Name) { throw "$MergeWith is for release $($old.release), not $Name" }
     if (-not $FilesUrl) { $FilesUrl = $old.filesUrl }
     $cut = $entries | % { $_.state }
     $entries = @($old.states | ? { $cut -notcontains $_.state }) + $entries | Sort-Object { $_.state }

@@ -6,6 +6,8 @@ committed, so the app never sees a manifest whose files aren't there yet.
 
   ./update.ps1 -DryRun             # cut and check, publish nothing
   ./update.ps1 -DryRun -Force      # the same even when the release hasn't changed
+  ./update.ps1 -Recut              # publish the same Overture release again, cut as the tools now
+                                   # cut it, as "<release>-r2" (then -r3…), so phones download it again
 
 Any failed check stops it before anything is published: the files already published stay live,
 and GitHub emails the repo owner that the run failed.
@@ -13,6 +15,7 @@ and GitHub emails the repo owner that the run failed.
 param(
     [switch] $DryRun,
     [switch] $Force,
+    [switch] $Recut,
     [string] $DuckDb = 'duckdb',
     [string] $Sqlite = '',
     [string] $Out = (Join-Path $PSScriptRoot 'out'),
@@ -34,15 +37,24 @@ function Fail([string] $why) { Write-Host "::error::$why"; throw $why }
 # 1. Anything new? Patches (2026-09-23.1) count as new releases too.
 $latest = (Invoke-RestMethod 'https://stac.overturemaps.org/catalog.json').latest
 if (-not $latest) { Fail 'No "latest" release in the Overture catalogue' }
+# The Overture release published (manifests before re-cuts have only "release").
+$publishedOverture = if ($old.overture) { $old.overture } else { $old.release }
 Write-Host "Published: $($old.release). Overture's latest: $latest."
-if ($latest -eq $old.release -and -not $Force) { Write-Host 'Up to date.'; return }
+if ($latest -eq $publishedOverture -and -not $Force -and -not $Recut) { Write-Host 'Up to date.'; return }
+
+# The name to publish under: Overture's, or for a re-cut of the same release the next "-rN".
+$name = $latest
+if ($Recut -and $latest -eq $publishedOverture) {
+    $n = if ($old.release -match "^$([regex]::Escape($latest))-r(\d+)$") { [int]$Matches[1] + 1 } else { 2 }
+    $name = "$latest-r$n"
+}
 
 # 2. Cut every state already published.
 $states = @($old.states | ForEach-Object { $_.state })
 if ($states.Count -eq 0) { Fail 'manifest.json lists no states' }
-$tag = "overture-$latest"
+$tag = "overture-$name"
 if (Test-Path $Out) { Get-ChildItem $Out -Filter '*.sqlite*' | Remove-Item }
-& (Join-Path $PSScriptRoot 'cut-states.ps1') -States $states -Release $latest -Out $Out -DuckDb $DuckDb `
+& (Join-Path $PSScriptRoot 'cut-states.ps1') -States $states -Release $latest -Name $name -Out $Out -DuckDb $DuckDb `
     -Sqlite $Sqlite -FilesUrl "https://github.com/$Repo/releases/download/$tag/"
 $new = Get-Content (Join-Path $Out 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 
@@ -89,7 +101,7 @@ $notesPath = Join-Path $Out 'release-notes.md'
 [IO.File]::WriteAllText($notesPath, $notes, $utf8)
 
 if ($DryRun) { Write-Host "Dry run: nothing published. Would publish $tag."; return }
-if ($latest -eq $old.release) { Fail "Release $latest is already published; -Force is for dry runs only" }
+if ($name -eq $old.release) { Fail "Release $name is already published; -Force is for dry runs only (-Recut publishes it again)" }
 
 # 5. Publish: the release with its files, then the manifest that points at them.
 $files = $new.states | ForEach-Object { Join-Path $Out $_.file }
@@ -98,7 +110,7 @@ if ($LASTEXITCODE -eq 0) {
     # Left over from a run that failed part way: replace its files.
     gh release upload $tag @files --repo $Repo --clobber
 } else {
-    gh release create $tag @files --repo $Repo --title "Overture $latest" --notes-file $notesPath
+    gh release create $tag @files --repo $Repo --title "Overture $name" --notes-file $notesPath
 }
 if ($LASTEXITCODE -ne 0) { Fail "Uploading the release failed ($LASTEXITCODE)" }
 $assets = (gh release view $tag --repo $Repo --json assets | ConvertFrom-Json).assets
@@ -109,7 +121,7 @@ foreach ($e in $new.states) {
 
 Copy-Item (Join-Path $Out 'manifest.json') $manifestPath
 git -C $root add manifest.json
-git -C $root commit -q -m "Overture $latest" -m ("{0} states, {1:N0} places, from {2}." -f $newStates.Count, $total, $old.release)
+git -C $root commit -q -m "Overture $name" -m ("{0} states, {1:N0} places, from {2}." -f $newStates.Count, $total, $old.release)
 if ($LASTEXITCODE -ne 0) { Fail 'Committing manifest.json failed' }
 git -C $root push -q
 if ($LASTEXITCODE -ne 0) { Fail 'Pushing manifest.json failed' }

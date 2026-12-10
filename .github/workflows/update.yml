@@ -18,6 +18,10 @@ on:
         description: Cut even if the release hasn't changed (dry runs only)
         type: boolean
         default: false
+      recut:
+        description: Publish the same Overture release again as cut now (as <release>-r2…), so phones download it again
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -50,10 +54,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry_run }}
           FORCE: ${{ inputs.force }}
+          RECUT: ${{ inputs.recut }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           $opts = @{ DuckDb = "$env:RUNNER_TEMP/duckdb"; Sqlite = 'sqlite3' }
           if ($env:DRY_RUN -eq 'true') { $opts.DryRun = $true }
           if ($env:FORCE -eq 'true') { $opts.Force = $true }
+          if ($env:RECUT -eq 'true') { $opts.Recut = $true }
           ./tools/update.ps1 @opts
