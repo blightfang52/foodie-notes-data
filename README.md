@@ -17,6 +17,24 @@ OpenStreetMap is added or joined.
   address (street, locality, region, postcode, country), confidence and `sources`.
 - Kept: places in the US whose top category is food and drink and which aren't marked closed.
 
+## Updates
+
+A [daily job](.github/workflows/update.yml) checks Overture's catalogue. When Overture publishes
+a new release, including a patch, the job cuts every state again with
+[tools/update.ps1](tools/update.ps1) and checks the result:
+
+- no state is missing;
+- each state's place count is within 20–25% of the last release;
+- every checksum matches;
+- no record lacks an ID, name or position;
+- no new data source appears whose licence isn't listed below.
+
+If every check passes, it publishes the files as a new release, then updates `manifest.json`. If a
+check fails, it publishes nothing and the last release stays live.
+
+To cut by hand, use [tools/cut-states.ps1](tools/cut-states.ps1). It needs the DuckDB CLI and
+sqlite3.
+
 ## Licences and credit
 
 Data © Overture Maps Foundation and its sources. Each record's licence depends on its source,

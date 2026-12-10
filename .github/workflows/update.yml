@@ -1,0 +1,57 @@
+# Every day: if Overture has a newer places release (or a patch) than manifest.json, cut every
+# published state from it, check the files and publish them. See tools/update.ps1.
+# A failed run publishes nothing and GitHub emails the repo owner.
+name: Update from Overture
+
+on:
+  schedule:
+    - cron: '37 9 * * *' # 09:37 UTC daily
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Cut and check only, publish nothing
+        type: boolean
+        default: true
+      force:
+        description: Cut even if the release hasn't changed (dry runs only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-from-overture
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install DuckDB and sqlite3
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q sqlite3
+          curl -fsSL -o "$RUNNER_TEMP/duckdb.tar.gz" \
+            https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-linux-amd64.tar.gz
+          mkdir -p "$RUNNER_TEMP/duckdb-cli"
+          tar -xzf "$RUNNER_TEMP/duckdb.tar.gz" -C "$RUNNER_TEMP/duckdb-cli"
+          find "$RUNNER_TEMP/duckdb-cli" -type f -name duckdb -exec install -m 755 {} "$RUNNER_TEMP/duckdb" \;
+          "$RUNNER_TEMP/duckdb" --version
+
+      - name: Check, cut and publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          $opts = @{ DuckDb = "$env:RUNNER_TEMP/duckdb"; Sqlite = 'sqlite3' }
+          if ($env:DRY_RUN -eq 'true') { $opts.DryRun = $true }
+          if ($env:FORCE -eq 'true') { $opts.Force = $true }
+          ./tools/update.ps1 @opts
