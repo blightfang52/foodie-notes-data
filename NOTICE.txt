@@ -6,6 +6,9 @@ licence, named in every record's `sources` field:
   OpenTravel Alliance: CDLA Permissive 2.0 (LICENSE-CDLA-Permissive-2.0.txt)
 - Foursquare: Apache 2.0 (LICENSE-Apache-2.0.txt); its notice follows below
 - AllThePlaces: CC0 1.0 (LICENSE-CC0-1.0.txt)
+- Overture, Overture-signals (values the Overture Maps Foundation itself derived or combined
+  from the sources above): CDLA Permissive 2.0 (LICENSE-CDLA-Permissive-2.0.txt), as for the
+  places theme as a whole
 
 Changes made here: only US food and drink places are kept, places marked closed are left out,
 only some columns are kept (ID, name, position, address, confidence, sources), and the data is

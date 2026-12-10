@@ -27,6 +27,7 @@ named in its `sources` field:
 | Meta, Microsoft, PinMeTo, Krick, RenderSEO, DAC, BrightQuery, Birdeye, Uberall, OpenTravel Alliance | [CDLA Permissive 2.0](LICENSE-CDLA-Permissive-2.0.txt) |
 | Foursquare | [Apache 2.0](LICENSE-Apache-2.0.txt), with [NOTICE.txt](NOTICE.txt) |
 | AllThePlaces | [CC0 1.0](LICENSE-CC0-1.0.txt) |
+| Overture, Overture-signals (Overture's own derived values) | [CDLA Permissive 2.0](LICENSE-CDLA-Permissive-2.0.txt) |
 
 What was changed from Overture's release is described in [NOTICE.txt](NOTICE.txt). Overture's
 own attribution page: https://docs.overturemaps.org/attribution/

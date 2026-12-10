@@ -1,5 +1,21 @@
 {
-  "format": 1,
-  "release": null,
-  "states": []
+    "format":  1,
+    "release":  "2026-11-18.0",
+    "filesUrl":  "https://github.com/blightfang52/foodie-notes-data/releases/download/overture-2026-11-18.0/",
+    "states":  [
+                   {
+                       "state":  "CA",
+                       "file":  "CA.sqlite.gz",
+                       "places":  192701,
+                       "size":  15262454,
+                       "unpacked":  34824192,
+                       "sha256":  "ecf439bb78a88f9953be2a643e2c00d08a9fe8a6555dac1cc8c996d20736e425",
+                       "box":  [
+                                   32.503,
+                                   -124.242,
+                                   41.804,
+                                   -114.556
+                               ]
+                   }
+               ]
 }
