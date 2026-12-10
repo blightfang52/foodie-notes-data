@@ -17,7 +17,10 @@ COPY (
     addresses[1].postcode AS postcode,
     confidence,
     -- Which source each record came from decides its licence (CDLA, Apache 2.0, CC0).
-    array_to_string(list_distinct(list_transform(sources, lambda s: s.dataset)), ',') AS sources
+    array_to_string(list_distinct(list_transform(sources, lambda s: s.dataset)), ',') AS sources,
+    -- Overture's own category ("ramen_restaurant", "winery", "cafeteria"): the app leaves places that
+    -- aren't somewhere to eat off its map.
+    taxonomy.primary AS category
   FROM read_parquet('s3://overturemaps-us-west-2/release/__RELEASE__/theme=places/type=place/*', hive_partitioning = 1)
   WHERE taxonomy.hierarchy[1] = 'food_and_drink'
     AND coalesce(operating_status, 'open') = 'open'

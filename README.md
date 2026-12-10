@@ -14,7 +14,8 @@ OpenStreetMap is added or joined.
 - State files are attached to [Releases](../../releases), one release per Overture release:
   `<state>.sqlite.gz`, a gzipped SQLite database.
 - Each state file has one `places` table: Overture's ID (GERS), name, latitude, longitude,
-  address (street, locality, region, postcode, country), confidence and `sources`.
+  address (street, locality, region, postcode, country), confidence, `sources` and Overture's
+  category (`taxonomy.primary`, since format 2; older files have no category column).
 - Kept: places in the US whose top category is food and drink and which aren't marked closed.
 
 ## Updates

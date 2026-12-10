@@ -11,7 +11,7 @@ licence, named in every record's `sources` field:
   places theme as a whole
 
 Changes made here: only US food and drink places are kept, places marked closed are left out,
-only some columns are kept (ID, name, position, address, confidence, sources), and the data is
+only some columns are kept (ID, name, position, address, confidence, sources, category), and the data is
 converted from GeoParquet to SQLite files, one per state. No other data is added or joined.
 
 The data is provided as is, without warranty of any kind.

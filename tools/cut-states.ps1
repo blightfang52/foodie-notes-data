@@ -60,10 +60,10 @@ foreach ($state in $States) {
 INSTALL sqlite; LOAD sqlite;
 ATTACH '$dbPath' AS s (TYPE SQLITE);
 CREATE TABLE s.places AS
-  SELECT id, name, lat, lng, address, locality, region, postcode, confidence, sources
+  SELECT id, name, lat, lng, address, locality, region, postcode, confidence, sources, category
   FROM read_parquet('$usPath') WHERE region = '$st' ORDER BY round(lat, 2), round(lng, 2);
 CREATE TABLE s.meta AS SELECT * FROM (VALUES
-  ('format', '1'), ('release', '$Release'), ('state', '$st'),
+  ('format', '2'), ('release', '$Release'), ('state', '$st'),
   ('credit', 'Overture Maps Foundation and its sources; see NOTICE.txt')) t(key, value);
 "@ | & $DuckDb -no-agent
     if ($LASTEXITCODE -ne 0) { throw "duckdb failed for $st ($LASTEXITCODE)" }
