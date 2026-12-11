@@ -13,10 +13,12 @@ OpenStreetMap is added or joined.
 - `manifest.json`: the current release and one entry per state file (name, size, SHA-256).
 - State files are attached to [Releases](../../releases), one release per Overture release:
   `<state>.sqlite.gz`, a gzipped SQLite database.
-- Each state file has one `places` table: Overture's ID (GERS), name, latitude, longitude,
+- Each state file has a `places` table: Overture's ID (GERS), name, latitude, longitude,
   address (street, locality, region, postcode, country), confidence, `sources` and Overture's
   category (`taxonomy.primary`, since format 2; older files have no category column).
-- Kept: places in the US whose top category is food and drink and which aren't marked closed.
+- And a `closed` table (since December 2026): ID, name, latitude and longitude of the places
+  Overture marks closed. The app never shows them; it hides OpenStreetMap places that match one.
+- Kept: places in the US whose top category is food and drink.
 
 ## Updates
 

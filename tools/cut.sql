@@ -20,10 +20,12 @@ COPY (
     array_to_string(list_distinct(list_transform(sources, lambda s: s.dataset)), ',') AS sources,
     -- Overture's own category ("ramen_restaurant", "winery", "cafeteria"): the app leaves places that
     -- aren't somewhere to eat off its map.
-    taxonomy.primary AS category
+    taxonomy.primary AS category,
+    -- Places Overture marks closed are kept apart (the closed table): the app hides OpenStreetMap's
+    -- places that match one, and never shows them itself.
+    coalesce(operating_status, 'open') <> 'open' AS closed
   FROM read_parquet('s3://overturemaps-us-west-2/release/__RELEASE__/theme=places/type=place/*', hive_partitioning = 1)
   WHERE taxonomy.hierarchy[1] = 'food_and_drink'
-    AND coalesce(operating_status, 'open') = 'open'
     AND names.primary IS NOT NULL
     AND coalesce(addresses[1].country, 'US') = 'US'
     AND ((bbox.xmin BETWEEN -125.0 AND -66.9 AND bbox.ymin BETWEEN 24.4 AND 49.4)    -- lower 48

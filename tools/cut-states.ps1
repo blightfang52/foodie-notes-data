@@ -65,7 +65,10 @@ INSTALL sqlite; LOAD sqlite;
 ATTACH '$dbPath' AS s (TYPE SQLITE);
 CREATE TABLE s.places AS
   SELECT id, name, lat, lng, address, locality, region, postcode, confidence, sources, category
-  FROM read_parquet('$usPath') WHERE region = '$st' ORDER BY round(lat, 2), round(lng, 2);
+  FROM read_parquet('$usPath') WHERE region = '$st' AND NOT closed ORDER BY round(lat, 2), round(lng, 2);
+-- Places Overture marks closed: only name and position, for hiding OpenStreetMap's copies of them.
+CREATE TABLE s.closed AS
+  SELECT id, name, lat, lng FROM read_parquet('$usPath') WHERE region = '$st' AND closed ORDER BY lat;
 CREATE TABLE s.meta AS SELECT * FROM (VALUES
   ('format', '2'), ('release', '$Name'), ('overture', '$Release'), ('state', '$st'),
   ('credit', 'Overture Maps Foundation and its sources; see NOTICE.txt')) t(key, value);
@@ -77,7 +80,7 @@ CREATE TABLE s.meta AS SELECT * FROM (VALUES
     $count = [int](& $Sqlite $db "SELECT COUNT(*) FROM places;")
     # The box the app uses to tell which states hold its pins: nearly all places (a few placed far
     # off by mistake left out), with about 5 km to spare.
-    $q = "SELECT quantile_cont(lat, 0.0005) - 0.05, quantile_cont(lng, 0.0005) - 0.05, quantile_cont(lat, 0.9995) + 0.05, quantile_cont(lng, 0.9995) + 0.05 FROM read_parquet('$usPath') WHERE region = '$st';"
+    $q = "SELECT quantile_cont(lat, 0.0005) - 0.05, quantile_cont(lng, 0.0005) - 0.05, quantile_cont(lat, 0.9995) + 0.05, quantile_cont(lng, 0.9995) + 0.05 FROM read_parquet('$usPath') WHERE region = '$st' AND NOT closed;"
     $box = ((& $DuckDb -no-agent -csv -noheader -c $q) -split ',' | % { [Math]::Round([double]$_, 3) })
 
     $gz = "$db.gz"
