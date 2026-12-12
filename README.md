@@ -15,7 +15,12 @@ OpenStreetMap is added or joined.
   `<state>.sqlite.gz`, a gzipped SQLite database.
 - Each state file has a `places` table: Overture's ID (GERS), name, latitude, longitude,
   address (street, locality, region, postcode, country), confidence, `sources` and Overture's
-  category (`taxonomy.primary`, since format 2; older files have no category column).
+  category (`taxonomy.primary`, since format 2; older files have no category column), and
+  `added` (since format 3): the Overture release date the place first appeared in, empty for
+  places already in 2026-10-21.0. A new ID with the same name within about 300 m of a known place
+  keeps that place's date.
+- `seen.parquet`, attached to each release since format 3: every place's ID, name key, position
+  and `added`, for the next release to carry the dates on.
 - And a `closed` table (since December 2026): ID, name, latitude and longitude of the places
   Overture marks closed. The app never shows them; it hides OpenStreetMap places that match one.
 - Kept: places in the US whose top category is food and drink.

@@ -25,7 +25,12 @@ param(
     [string] $Sqlite = '',
     # The name the files are published under, in their meta table and the manifest's "release": the
     # Overture release, or one cut again ("2026-11-18.0-r2") so the app downloads it again.
-    [string] $Name = ''
+    [string] $Name = '',
+    # When each place was first seen (each release's seen.parquet: id, key, lat, lng, added): a place
+    # not in it was added in this release. Without it, -Previous is read from Overture's bucket instead
+    # and its places count as already there (no date). Without either, no place has a date.
+    [string] $Seen = '',
+    [string] $Previous = ''
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Sqlite) {
@@ -52,6 +57,50 @@ if (-not (Test-Path $us)) {
     if ($LASTEXITCODE -ne 0) { throw "duckdb failed ($LASTEXITCODE)" }
 }
 
+# 1b. When each place was first seen ("added": the release date it first appeared in), carried in
+# seen.parquet from release to release. Overture's ids carry over between releases; a new id with the
+# same name within about 300 m of a known place is that place again and keeps its date.
+$usPath = $us -replace '\\', '/'
+$seenOut = (Join-Path $Out 'seen.parquet') -replace '\\', '/'
+$day = $Release.Substring(0, 10)
+$key = "lower(regexp_replace(name, '[^A-Za-z0-9]', '', 'g'))"
+if ($Seen) {
+    $known = "SELECT id, key, lat, lng, added FROM read_parquet('$($Seen -replace '\\', '/')')"
+} elseif ($Previous) {
+    Write-Host "No seen.parquet: places in Overture $Previous count as already there"
+    $known = (Get-Content (Join-Path $PSScriptRoot 'cut.sql') -Raw) -replace '(?s)^.*?COPY \(', '' -replace '(?s)\) TO ''__OUT__''.*$', ''
+    $known = "SELECT id, $key AS key, lat, lng, NULL::DATE AS added FROM (" + $known.Replace('__RELEASE__', $Previous) + ")"
+} else {
+    $known = "SELECT NULL::VARCHAR AS id, NULL::VARCHAR AS key, NULL::DOUBLE AS lat, NULL::DOUBLE AS lng, NULL::DATE AS added WHERE false"
+}
+$withAdded = (Join-Path $Out "us_food_$Name.added.parquet") -replace '\\', '/'
+@"
+INSTALL spatial; INSTALL httpfs; LOAD spatial; LOAD httpfs;
+SET s3_region = 'us-west-2';
+CREATE TEMP TABLE known AS $known;
+CREATE TEMP TABLE now AS SELECT *, $key AS key FROM read_parquet('$usPath');
+-- New ids: one named the same close by is that place again (the earliest date of any such).
+CREATE TEMP TABLE again AS
+  SELECT n.id, bool_or(k.added IS NULL) AS old, min(k.added) AS added
+  FROM now n JOIN known k ON k.key = n.key AND abs(k.lat - n.lat) < 0.003 AND abs(k.lng - n.lng) < 0.004
+  WHERE n.id NOT IN (SELECT id FROM known)
+  GROUP BY n.id;
+CREATE TEMP TABLE dated AS
+  SELECT n.*, CASE
+      WHEN k.id IS NOT NULL THEN k.added
+      WHEN a.id IS NOT NULL THEN CASE WHEN a.old THEN NULL ELSE a.added END
+      WHEN (SELECT count(*) FROM known) = 0 THEN NULL
+      ELSE DATE '$day' END AS added
+  FROM now n LEFT JOIN known k ON k.id = n.id LEFT JOIN again a ON a.id = n.id;
+COPY (SELECT * EXCLUDE (key) FROM dated) TO '$withAdded' (FORMAT PARQUET, COMPRESSION zstd);
+COPY (SELECT id, key, lat, lng, added FROM dated) TO '$seenOut' (FORMAT PARQUET, COMPRESSION zstd);
+SELECT printf('First seen in %s: %d of %d places (%.1f%%); same place, new id: %d', '$day',
+  count(*) FILTER (WHERE added = DATE '$day'), count(*), 100.0 * count(*) FILTER (WHERE added = DATE '$day') / count(*),
+  (SELECT count(*) FROM again)) FROM dated;
+"@ | & $DuckDb -no-agent -noheader -list
+if ($LASTEXITCODE -ne 0) { throw "duckdb failed dating places ($LASTEXITCODE)" }
+$us = $withAdded
+
 # 2. One SQLite file per state, indexed for "places near this pin", then gzipped.
 $entries = @()
 foreach ($state in $States) {
@@ -59,18 +108,18 @@ foreach ($state in $States) {
     $db = Join-Path $Out "$st.sqlite"
     if (Test-Path $db) { Remove-Item $db }
     $dbPath = $db -replace '\\', '/'
-    $usPath = $us -replace '\\', '/'
+    $usPath = $us
     @"
 INSTALL sqlite; LOAD sqlite;
 ATTACH '$dbPath' AS s (TYPE SQLITE);
 CREATE TABLE s.places AS
-  SELECT id, name, lat, lng, address, locality, region, postcode, confidence, sources, category
+  SELECT id, name, lat, lng, address, locality, region, postcode, confidence, sources, category, strftime(added, '%Y-%m-%d') AS added
   FROM read_parquet('$usPath') WHERE region = '$st' AND NOT closed ORDER BY round(lat, 2), round(lng, 2);
 -- Places Overture marks closed: only name and position, for hiding OpenStreetMap's copies of them.
 CREATE TABLE s.closed AS
   SELECT id, name, lat, lng FROM read_parquet('$usPath') WHERE region = '$st' AND closed ORDER BY lat;
 CREATE TABLE s.meta AS SELECT * FROM (VALUES
-  ('format', '2'), ('release', '$Name'), ('overture', '$Release'), ('state', '$st'),
+  ('format', '3'), ('release', '$Name'), ('overture', '$Release'), ('state', '$st'),
   ('credit', 'Overture Maps Foundation and its sources; see NOTICE.txt')) t(key, value);
 "@ | & $DuckDb -no-agent
     if ($LASTEXITCODE -ne 0) { throw "duckdb failed for $st ($LASTEXITCODE)" }

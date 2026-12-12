@@ -54,8 +54,23 @@ $states = @($old.states | ForEach-Object { $_.state })
 if ($states.Count -eq 0) { Fail 'manifest.json lists no states' }
 $tag = "overture-$name"
 if (Test-Path $Out) { Get-ChildItem $Out -Filter '*.sqlite*' | Remove-Item }
+New-Item -ItemType Directory -Force $Out | Out-Null
+# When each place was first seen: carried on from the last release's seen.parquet. Releases from
+# before it was kept have none: then the Overture release before this one is the starting point.
+$seenWas = Join-Path $Out 'seen-was.parquet'
+if (Test-Path $seenWas) { Remove-Item $seenWas }
+gh release download "overture-$($old.release)" --repo $Repo --pattern seen.parquet --output $seenWas 2>$null
+$dating = @{}
+if ($LASTEXITCODE -eq 0 -and (Test-Path $seenWas)) {
+    $dating.Seen = $seenWas
+} else {
+    $releases = (Invoke-RestMethod 'https://stac.overturemaps.org/catalog.json').links |
+        Where-Object { $_.rel -eq 'child' } | ForEach-Object { ($_.href -split '/')[-2] } | Where-Object { $_ -lt $latest } | Sort-Object
+    if (-not $releases) { Fail "No seen.parquet on overture-$($old.release) and no Overture release before $latest" }
+    $dating.Previous = @($releases)[-1]
+}
 & (Join-Path $PSScriptRoot 'cut-states.ps1') -States $states -Release $latest -Name $name -Out $Out -DuckDb $DuckDb `
-    -Sqlite $Sqlite -FilesUrl "https://github.com/$Repo/releases/download/$tag/"
+    -Sqlite $Sqlite -FilesUrl "https://github.com/$Repo/releases/download/$tag/" @dating
 $new = Get-Content (Join-Path $Out 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 
 # 3. Checks.
@@ -89,6 +104,11 @@ $unknown = $sources | Where-Object { $s = $_; -not ($knownSources | Where-Object
 if ($unknown) { Fail "New sources, licence not checked yet: $($unknown -join ', ')" }
 $blank = [int](($checks | Where-Object { $_ -like 'blank:*' }) -replace 'blank:', '')
 if ($blank -gt 0) { Fail "$blank places without an ID, name or position" }
+# A month adds about 5%: far more means ids stopped carrying over, and every place would look new.
+$seenPath = (Join-Path $Out 'seen.parquet') -replace '\\', '/'
+$newShare = [double](& $DuckDb -no-agent -csv -noheader -c "SELECT count(*) FILTER (WHERE added = DATE '$($latest.Substring(0, 10))') / count(*) FROM read_parquet('$seenPath');")
+if ($LASTEXITCODE -ne 0) { Fail "duckdb couldn't read seen.parquet ($LASTEXITCODE)" }
+if ($newShare -gt 0.15) { Fail ("{0:P1} of places are new in this release: ids may not have carried over" -f $newShare) }
 Write-Host ("Checks passed: {0} states, {1:N0} places (was {2:N0}), sources {3}" -f $newStates.Count, $total, $oldTotal, ($sources -join ', '))
 
 # 4. Release notes.
@@ -97,6 +117,7 @@ $notes = "Overture Maps Foundation places release $latest, US food and drink pla
 $notes += ($lines -join "`n") + "`n`nChecksums (SHA-256) are in manifest.json in the repo.`n`n"
 $notes += "Data $([char]0xA9) Overture Maps Foundation and its sources. Licences per source (CDLA Permissive 2.0,`n"
 $notes += "Apache 2.0 with Foursquare's notice, CC0 1.0) and the changes made are in NOTICE.txt and README.md.`n"
+$notes += "`nseen.parquet: when each place was first seen (the release it first appeared in), for the next release to carry on.`n"
 $notesPath = Join-Path $Out 'release-notes.md'
 [IO.File]::WriteAllText($notesPath, $notes, $utf8)
 
@@ -104,7 +125,7 @@ if ($DryRun) { Write-Host "Dry run: nothing published. Would publish $tag."; ret
 if ($name -eq $old.release) { Fail "Release $name is already published; -Force is for dry runs only (-Recut publishes it again)" }
 
 # 5. Publish: the release with its files, then the manifest that points at them.
-$files = $new.states | ForEach-Object { Join-Path $Out $_.file }
+$files = @($new.states | ForEach-Object { Join-Path $Out $_.file }) + (Join-Path $Out 'seen.parquet')
 gh release view $tag --repo $Repo *> $null
 if ($LASTEXITCODE -eq 0) {
     # Left over from a run that failed part way: replace its files.
