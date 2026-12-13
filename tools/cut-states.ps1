@@ -101,10 +101,19 @@ SELECT printf('First seen in %s: %d of %d places (%.1f%%); same place, new id: %
 if ($LASTEXITCODE -ne 0) { throw "duckdb failed dating places ($LASTEXITCODE)" }
 $us = $withAdded
 
+# Each state's own area (state-boxes.csv: from the OpenStreetMap files, which are cut along the
+# state's border, with about 10 km to spare). Overture gives some places the wrong state; those
+# outside it are left out, so they don't stretch the box the app uses to pick a state's file.
+$bounds = @{}
+Import-Csv (Join-Path $PSScriptRoot 'state-boxes.csv') | ForEach-Object { $bounds[$_.state] = $_ }
+
 # 2. One SQLite file per state, indexed for "places near this pin", then gzipped.
 $entries = @()
 foreach ($state in $States) {
     $st = $state.ToUpper()
+    $b = $bounds[$st]
+    if (-not $b) { throw "No area for $st in state-boxes.csv" }
+    $inside = "region = '$st' AND lat BETWEEN $($b.south) AND $($b.north) AND lng BETWEEN $($b.west) AND $($b.east)"
     $db = Join-Path $Out "$st.sqlite"
     if (Test-Path $db) { Remove-Item $db }
     $dbPath = $db -replace '\\', '/'
@@ -114,10 +123,10 @@ INSTALL sqlite; LOAD sqlite;
 ATTACH '$dbPath' AS s (TYPE SQLITE);
 CREATE TABLE s.places AS
   SELECT id, name, lat, lng, address, locality, region, postcode, confidence, sources, category, strftime(added, '%Y-%m-%d') AS added
-  FROM read_parquet('$usPath') WHERE region = '$st' AND NOT closed ORDER BY round(lat, 2), round(lng, 2);
+  FROM read_parquet('$usPath') WHERE $inside AND NOT closed ORDER BY round(lat, 2), round(lng, 2);
 -- Places Overture marks closed: only name and position, for hiding OpenStreetMap's copies of them.
 CREATE TABLE s.closed AS
-  SELECT id, name, lat, lng FROM read_parquet('$usPath') WHERE region = '$st' AND closed ORDER BY lat;
+  SELECT id, name, lat, lng FROM read_parquet('$usPath') WHERE $inside AND closed ORDER BY lat;
 CREATE TABLE s.meta AS SELECT * FROM (VALUES
   ('format', '3'), ('release', '$Name'), ('overture', '$Release'), ('state', '$st'),
   ('credit', 'Overture Maps Foundation and its sources; see NOTICE.txt')) t(key, value);
@@ -129,8 +138,11 @@ CREATE TABLE s.meta AS SELECT * FROM (VALUES
     $count = [int](& $Sqlite $db "SELECT COUNT(*) FROM places;")
     # The box the app uses to tell which states hold its pins: nearly all places (a few placed far
     # off by mistake left out), with about 5 km to spare.
-    $q = "SELECT quantile_cont(lat, 0.0005) - 0.05, quantile_cont(lng, 0.0005) - 0.05, quantile_cont(lat, 0.9995) + 0.05, quantile_cont(lng, 0.9995) + 0.05 FROM read_parquet('$usPath') WHERE region = '$st' AND NOT closed;"
+    $q = "SELECT quantile_cont(lat, 0.0005) - 0.05, quantile_cont(lng, 0.0005) - 0.05, quantile_cont(lat, 0.9995) + 0.05, quantile_cont(lng, 0.9995) + 0.05 FROM read_parquet('$usPath') WHERE $inside AND NOT closed;"
     $box = ((& $DuckDb -no-agent -csv -noheader -c $q) -split ',' | % { [Math]::Round([double]$_, 3) })
+    $q = "SELECT count(*) FROM read_parquet('$usPath') WHERE region = '$st' AND NOT closed AND NOT (lat BETWEEN $($b.south) AND $($b.north) AND lng BETWEEN $($b.west) AND $($b.east));"
+    $outside = [int](& $DuckDb -no-agent -csv -noheader -c $q)
+    Write-Host ("    box {0}; {1} placed outside the state left out" -f ($box -join ','), $outside)
 
     $gz = "$db.gz"
     $in = [IO.File]::OpenRead($db); $outStream = [IO.File]::Create($gz)
