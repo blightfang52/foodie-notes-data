@@ -59,7 +59,9 @@ if (-not (Test-Path $us)) {
 
 # 1b. When each place was first seen ("added": the release date it first appeared in), carried in
 # seen.parquet from release to release. Overture's ids carry over between releases; a new id with the
-# same name within about 300 m of a known place is that place again and keeps its date.
+# same name within about 300 m of a known place is that place again and keeps its date. A known id
+# whose name changed to another one (not a respelling: "Joe's" to "Joes Pizza" stays) is a new place
+# in an old spot, so it's added in this release.
 $usPath = $us -replace '\\', '/'
 $seenOut = (Join-Path $Out 'seen.parquet') -replace '\\', '/'
 $day = $Release.Substring(0, 10)
@@ -78,6 +80,9 @@ $withAdded = (Join-Path $Out "us_food_$Name.added.parquet") -replace '\\', '/'
 INSTALL spatial; INSTALL httpfs; LOAD spatial; LOAD httpfs;
 SET s3_region = 'us-west-2';
 CREATE TEMP TABLE known AS $known;
+-- Two name keys of different places: neither holds the other, and more than a few letters apart.
+CREATE TEMP MACRO renamed(a, b) AS a <> b AND a <> '' AND b <> '' AND NOT contains(a, b) AND NOT contains(b, a)
+  AND levenshtein(a, b) > greatest(2, least(length(a), length(b)) // 4);
 CREATE TEMP TABLE now AS SELECT *, $key AS key FROM read_parquet('$usPath');
 -- New ids: one named the same close by is that place again (the earliest date of any such).
 CREATE TEMP TABLE again AS
@@ -87,6 +92,7 @@ CREATE TEMP TABLE again AS
   GROUP BY n.id;
 CREATE TEMP TABLE dated AS
   SELECT n.*, CASE
+      WHEN k.id IS NOT NULL AND renamed(k.key, n.key) THEN DATE '$day'
       WHEN k.id IS NOT NULL THEN k.added
       WHEN a.id IS NOT NULL THEN CASE WHEN a.old THEN NULL ELSE a.added END
       WHEN (SELECT count(*) FROM known) = 0 THEN NULL
@@ -94,9 +100,10 @@ CREATE TEMP TABLE dated AS
   FROM now n LEFT JOIN known k ON k.id = n.id LEFT JOIN again a ON a.id = n.id;
 COPY (SELECT * EXCLUDE (key) FROM dated) TO '$withAdded' (FORMAT PARQUET, COMPRESSION zstd);
 COPY (SELECT id, key, lat, lng, added FROM dated) TO '$seenOut' (FORMAT PARQUET, COMPRESSION zstd);
-SELECT printf('First seen in %s: %d of %d places (%.1f%%); same place, new id: %d', '$day',
+SELECT printf('First seen in %s: %d of %d places (%.1f%%); same place, new id: %d; renamed: %d', '$day',
   count(*) FILTER (WHERE added = DATE '$day'), count(*), 100.0 * count(*) FILTER (WHERE added = DATE '$day') / count(*),
-  (SELECT count(*) FROM again)) FROM dated;
+  (SELECT count(*) FROM again),
+  (SELECT count(*) FROM now n JOIN known k ON k.id = n.id WHERE renamed(k.key, n.key))) FROM dated;
 "@ | & $DuckDb -no-agent -noheader -list
 if ($LASTEXITCODE -ne 0) { throw "duckdb failed dating places ($LASTEXITCODE)" }
 $us = $withAdded
