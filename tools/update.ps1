@@ -32,6 +32,16 @@ $old = Get-Content $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $knownSources = @('Overture', 'Overture-signals', 'meta', 'Microsoft', 'PinMeTo', 'Krick', 'RenderSEO',
     'DAC', 'BrightQuery', 'Birdeye', 'Uberall', 'OpenTravelAlliance', 'Foursquare', 'AllThePlaces')
 
+# How far the number of places may move from the last release. A month moves a state by a few percent;
+# a big jump means a schema change broke the cut.
+$limits = @{ StateMax = 1.25; TotalMax = 1.1; UndatedSource = '' }
+# Releases checked by hand whose jump is real. 2026-12-16.0: Overture replaced its Foursquare filter,
+# which let in about 386,000 more US food places (+28% in all; +2 to 5% a state without them). They
+# aren't newly opened, so they get no date.
+$checkedJumps = @{
+    '2026-12-16.0' = @{ StateMax = 1.45; TotalMax = 1.35; UndatedSource = 'Foursquare' }
+}
+
 function Fail([string] $why) { Write-Host "::error::$why"; throw $why }
 
 # 1. Anything new? Patches (2026-09-23.1) count as new releases too.
@@ -41,6 +51,8 @@ if (-not $latest) { Fail 'No "latest" release in the Overture catalogue' }
 $publishedOverture = if ($old.overture) { $old.overture } else { $old.release }
 Write-Host "Published: $($old.release). Overture's latest: $latest."
 if ($latest -eq $publishedOverture -and -not $Force -and -not $Recut) { Write-Host 'Up to date.'; return }
+
+if ($checkedJumps.ContainsKey($latest)) { $limits = $checkedJumps[$latest]; Write-Host "$latest was checked by hand: its own limits apply." }
 
 # The name to publish under: Overture's, or for a re-cut of the same release the next "-rN".
 $name = $latest
@@ -70,7 +82,7 @@ if ($LASTEXITCODE -eq 0 -and (Test-Path $seenWas)) {
     $dating.Previous = @($releases)[-1]
 }
 & (Join-Path $PSScriptRoot 'cut-states.ps1') -States $states -Release $latest -Name $name -Out $Out -DuckDb $DuckDb `
-    -Sqlite $Sqlite -FilesUrl "https://github.com/$Repo/releases/download/$tag/" @dating
+    -Sqlite $Sqlite -FilesUrl "https://github.com/$Repo/releases/download/$tag/" -UndatedSource $limits.UndatedSource @dating
 $new = Get-Content (Join-Path $Out 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 
 # 3. Checks.
@@ -80,8 +92,7 @@ if ($missing) { Fail "States missing from the cut: $($missing -join ', ')" }
 foreach ($e in $new.states) {
     $was = $old.states | Where-Object { $_.state -eq $e.state }
     $ratio = $e.places / [double]$was.places
-    # A month moves a state by a few percent; a big jump means a schema change broke the cut.
-    if ($e.places -lt 100 -or $ratio -lt 0.8 -or $ratio -gt 1.25) {
+    if ($e.places -lt 100 -or $ratio -lt 0.8 -or $ratio -gt $limits.StateMax) {
         Fail ("{0}: {1:N0} places, was {2:N0}" -f $e.state, $e.places, $was.places)
     }
     $file = Join-Path $Out $e.file
@@ -90,7 +101,7 @@ foreach ($e in $new.states) {
 }
 $total = ($new.states | Measure-Object places -Sum).Sum
 $oldTotal = ($old.states | Measure-Object places -Sum).Sum
-if ($total / [double]$oldTotal -lt 0.9 -or $total / [double]$oldTotal -gt 1.1) {
+if ($total / [double]$oldTotal -lt 0.9 -or $total / [double]$oldTotal -gt $limits.TotalMax) {
     Fail ("All states: {0:N0} places, was {1:N0}" -f $total, $oldTotal)
 }
 $us = (Join-Path $Out "us_food_$latest.parquet") -replace '\\', '/'

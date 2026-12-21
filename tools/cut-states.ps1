@@ -30,7 +30,10 @@ param(
     # not in it was added in this release. Without it, -Previous is read from Overture's bucket instead
     # and its places count as already there (no date). Without either, no place has a date.
     [string] $Seen = '',
-    [string] $Previous = ''
+    [string] $Previous = '',
+    # A source whose places new in this release get no date: for a release where Overture let in many
+    # of its long-standing places at once, which would all look newly opened.
+    [string] $UndatedSource = ''
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Sqlite) {
@@ -96,6 +99,7 @@ CREATE TEMP TABLE dated AS
       WHEN k.id IS NOT NULL THEN k.added
       WHEN a.id IS NOT NULL THEN CASE WHEN a.old THEN NULL ELSE a.added END
       WHEN (SELECT count(*) FROM known) = 0 THEN NULL
+      WHEN '$UndatedSource' <> '' AND list_contains(string_split(n.sources, ','), '$UndatedSource') THEN NULL
       ELSE DATE '$day' END AS added
   FROM now n LEFT JOIN known k ON k.id = n.id LEFT JOIN again a ON a.id = n.id;
 COPY (SELECT * EXCLUDE (key) FROM dated) TO '$withAdded' (FORMAT PARQUET, COMPRESSION zstd);

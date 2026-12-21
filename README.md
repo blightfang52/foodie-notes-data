@@ -18,7 +18,8 @@ OpenStreetMap is added or joined.
   category (`taxonomy.primary`, since format 2; older files have no category column), and
   `added` (since format 3): the Overture release date the place first appeared in, empty for
   places already in 2026-10-21.0. A new ID with the same name within about 300 m of a known place
-  keeps that place's date.
+  keeps that place's date. Places from Foursquare that first appeared in 2026-12-16.0 have none
+  either: Overture changed its Foursquare filter then, so most aren't new.
 - `seen.parquet`, attached to each release since format 3: every place's ID, name key, position
   and `added`, for the next release to carry the dates on.
 - And a `closed` table (since December 2026): ID, name, latitude and longitude of the places
@@ -38,7 +39,8 @@ a new release, including a patch, the job cuts every state again with
 - no new data source appears whose licence isn't listed below.
 
 If every check passes, it publishes the files as a new release, then updates `manifest.json`. If a
-check fails, it publishes nothing and the last release stays live.
+check fails, it publishes nothing and the last release stays live. A release whose jump was checked by hand and
+is real gets its own limits in `update.ps1` (`checkedJumps`).
 
 After a change to what the files hold, the job can be run by hand with "recut": it cuts the same
 Overture release again and publishes it as `<release>-r2` (then `-r3`…), so the app downloads it
