@@ -1,0 +1,51 @@
+# Tuesdays and Fridays: if All The Places has a newer weekly run than chain-hours.json (one whose hours
+# aren't a holiday week's), cut chains' opening hours from it, check them and publish them. See
+# tools/chain-hours.ps1. A failed run publishes nothing and GitHub emails the repo owner.
+name: Update chain hours
+
+on:
+  schedule:
+    # 20:00 UTC: done well before the app's daily check at 23:00 UTC.
+    - cron: '0 20 * * 2,5'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and check only, publish nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-chain-hours
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Test the reader
+        run: node --test tools/chain-hours.test.mjs
+      - name: Check, cut and publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          $opts = @{}
+          if ($env:DRY_RUN -eq 'true') { $opts.DryRun = $true }
+          ./tools/chain-hours.ps1 @opts
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.dry_run == true }}
+        with:
+          name: chains
+          path: tools/out/chains/
+          retention-days: 3
