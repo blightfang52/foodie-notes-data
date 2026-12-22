@@ -14,6 +14,10 @@ Changes made here: only US food and drink places are kept, places marked closed 
 only some columns are kept (ID, name, position, address, confidence, sources, category), and the data is
 converted from GeoParquet to SQLite files, one per state. No other data is added or joined.
 
+The separate chain hours files (releases named chains-<date>) are cut from All The Places
+(https://www.alltheplaces.xyz), CC0 1.0 (LICENSE-CC0-1.0.txt): only US food and drink places with
+opening hours are kept, with their name, brand, position and hours.
+
 The data is provided as is, without warranty of any kind.
 
 ----------------------------------------------------------------------------------------------

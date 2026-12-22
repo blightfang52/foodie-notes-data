@@ -5,8 +5,11 @@ Restaurant and food-and-drink places for the Foodie Notes Android app, cut from 
 needs and matches its saved places against them on the phone, to keep a pin and address that may
 be kept for good.
 
-**Only Overture data is published here.** Nothing from Google, HERE, Amazon Location or
-OpenStreetMap is added or joined.
+Chains' opening hours, from [All The Places](https://www.alltheplaces.xyz), are here too, in files of
+their own ([below](#chains-opening-hours)).
+
+**Only Overture's and All The Places' data is published here**, and the two aren't joined. Nothing
+from Google, HERE, Amazon Location or OpenStreetMap is added.
 
 ## What's in it
 
@@ -49,6 +52,21 @@ again. `manifest.json`'s `release` is that name; `overture` is the Overture rele
 To cut by hand, use [tools/cut-states.ps1](tools/cut-states.ps1). It needs the DuckDB CLI and
 sqlite3.
 
+## Chains' opening hours
+
+- `chain-hours.json`: like `manifest.json`, for the chain hours files: the release, the All The Places
+  run it's from (`run`), and one entry per state.
+- The files are on releases named `chains-<date>`: `<state>.sqlite.gz`, with one `places` table: name,
+  brand (when it's different), latitude, longitude and hours (as OpenStreetMap writes `opening_hours`).
+- Kept: US restaurants, cafes, bars, bakeries and the like whose hours the chain's own site gives.
+
+All The Places crawls the chains' sites about weekly. A [job](.github/workflows/chain-hours.yml) looks
+for a new run on Tuesdays and Fridays and cuts it with [tools/chain-hours.mjs](tools/chain-hours.mjs).
+Runs made within a week before a holiday (or over one) are skipped, as many sites give the coming
+week's hours; so are runs much smaller than usual. Nothing is published if a state is missing or has
+40% fewer or 70% more places than last time, or if all of them together have 20% fewer or 30% more.
+The newest two chain releases are kept.
+
 ## Licences and credit
 
 Data © Overture Maps Foundation and its sources. Each record's licence depends on its source,
@@ -60,6 +78,8 @@ named in its `sources` field:
 | Foursquare | [Apache 2.0](LICENSE-Apache-2.0.txt), with [NOTICE.txt](NOTICE.txt) |
 | AllThePlaces | [CC0 1.0](LICENSE-CC0-1.0.txt) |
 | Overture, Overture-signals (Overture's own derived values) | [CDLA Permissive 2.0](LICENSE-CDLA-Permissive-2.0.txt) |
+
+The chain hours files are from All The Places, under [CC0 1.0](LICENSE-CC0-1.0.txt).
 
 What was changed from Overture's release is described in [NOTICE.txt](NOTICE.txt). Overture's
 own attribution page: https://docs.overturemaps.org/attribution/
